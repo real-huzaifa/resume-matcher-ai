@@ -1,0 +1,17 @@
+{
+  "files": {
+    "candidates.jsonl": {
+      "rows": 300,
+      "sha256": "75acd38d1270eadcd125f0d51bc9fb4795d8882f5aaf7034abcc6e844eee871f"
+    },
+    "jobs.jsonl": {
+      "rows": 60,
+      "sha256": "353d1f1cc5c0d92cff22a72a8933ebbdb04d6afa3603cc9e9c7a3a2155b48745"
+    },
+    "outcomes.jsonl": {
+      "rows": 1200,
+      "sha256": "7085f539da0c866229c0e4062117da70780e04e46df891e5b73c1a3bcfbc7a9b"
+    }
+  },
+  "seed": 42
+}
