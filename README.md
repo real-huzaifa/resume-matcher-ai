@@ -13,7 +13,7 @@ Needs Python 3.12+ and Git.
 **1. Clone the repo and create a virtual environment**
 
 ```bash
-git clone https://github.com/<your-username>/resume-matcher-ai.git
+git clone https://github.com/real-huzaifa/resume-matcher-ai.git
 cd resume-matcher-ai
 python -m venv venv
 ```
@@ -46,7 +46,7 @@ Wrote dataset to data/synthetic (seed=42)
   applied_at range  2026-06-07T14:17:00Z -> 2026-11-24T12:49:00Z
 ```
 
-`pytest -v` ends with `12 passed`. Running the generator again with seed 42 rewrites the
+`pytest -v` ends with `79 passed`. Running the generator again with seed 42 rewrites the
 committed files with identical bytes, so `git status` stays clean.
 
 ## Dataset
@@ -71,6 +71,31 @@ The data is messy on purpose, so the Week 2 normalizer has real work to do:
 - Timestamps in UTC across June–November 2026; every application comes after its job posting
 - Shortlist labels depend on required-skill overlap, preferred skills and seniority fit, plus noise
 
+## Skill normalizer (Week 2)
+
+`extract_skills(text)` maps messy skill mentions to canonical IDs from `data/taxonomy.json`
+(107 skills, 230 aliases across languages, ML, data, backend, frontend, DevOps and cloud).
+
+```python
+>>> from matcher.taxonomy import extract_skills
+>>> extract_skills("NodeJS, Vue 3, C++, sklearn")
+{'canonical_skills': ['cpp', 'nodejs', 'scikit-learn', 'vue'],
+ 'matched_aliases': ['NodeJS', 'Vue 3', 'C++', 'sklearn']}
+```
+
+- **Safe boundaries:** a match may not touch a letter, digit, `_`, `+` or `#`, or follow a `.`,
+  so `C++`, `C#`, `.NET` and `Node.js` match cleanly and `Go` never matches inside `Google`.
+  A `.` after a skill is allowed only at the end of a sentence, so `I use Python.` still matches.
+- **Three alias kinds**, set per skill in the JSON:
+  `aliases` match in any case; `exact_case` (React, Rust, Spark, Excel, REST) match as written
+  in prose, or in any case as a list item; `list_only` (Go, R, C, DL) match only as written
+  and only as an item in a skills list, so `Head of R&D`, `C-suite` and `ready to go` never match.
+- **Longest alias wins:** `React Native` beats `React`, `ASP.NET Core` beats `.NET`.
+- **Validated taxonomy:** Pydantic rejects duplicate IDs, an alias claimed by two skills,
+  unknown categories and stray whitespace when the file loads.
+- On the Week 1 dataset, 99.6% of skill tokens map; the rest are `TF` (TensorFlow or
+  Terraform, left unmapped on purpose) and lowercase `dl`.
+
 ## How reproducibility is guaranteed
 
 1. All randomness comes from one `random.Random(seed)` instance, never the global `random` module.
@@ -93,13 +118,18 @@ resume-matcher-ai/
 ├── src/matcher/
 │   ├── __init__.py
 │   ├── data_gen.py            # Seeded synthetic candidates, jobs and outcomes
-│   ├── taxonomy/              # Week 2: skill normalizer
+│   ├── taxonomy/
+│   │   ├── models.py          # Pydantic models for the taxonomy and results
+│   │   └── normalizer.py      # extract_skills(): safe-boundary alias matching
 │   ├── ranking/               # Week 3: hybrid matcher
 │   ├── safety/                # Week 4: fairness and prompt guardrails
 │   └── api/                   # Week 3: FastAPI routes
 ├── tests/
-│   └── test_data_gen.py       # Reproducibility, schema and realism tests
-├── data/synthetic/            # Generated JSONL snapshot + manifest
+│   ├── test_data_gen.py       # Reproducibility, schema and realism tests
+│   └── test_normalizer.py     # Alias, boundary and false-positive tests
+├── data/
+│   ├── synthetic/             # Generated JSONL snapshot + manifest
+│   └── taxonomy.json          # Canonical skills and aliases
 ├── .env.example               # Placeholder settings only
 ├── .gitattributes
 ├── .gitignore
@@ -118,7 +148,7 @@ git-ignored. The repo holds no secrets and needs no API keys.
 | Week | Focus | Status |
 |---|---|---|
 | 1 | Project setup and synthetic data | Done |
-| 2 | SQL features and skill normalizer | Planned |
+| 2 | SQL features and skill normalizer | In progress |
 | 3 | Matching engine and FastAPI routes | Planned |
 | 4 | Fairness checks and guardrails | Planned |
 | 5 | Quality tests | Planned |
