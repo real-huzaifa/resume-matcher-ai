@@ -1,0 +1,34 @@
+{
+  "version": "golden_v1",
+  "rubric_version": "1.0",
+  "id_and_padding_seed": 2027,
+  "label_status": "first pass by one annotator, second review pending",
+  "files": {
+    "golden_v1_jobs.jsonl": {
+      "rows": 12,
+      "sha256": "d7433ef83c528057c6b1352c5b4f93e33fa32a42352ea00781ebdcfb5da9ff11"
+    },
+    "golden_v1_dev.jsonl": {
+      "rows": 40,
+      "sha256": "d0ffb5d9aecf8d8875f85b8a2105304d996885b75cf83e056e9186c15f244073",
+      "labels": {
+        "3": 8,
+        "2": 12,
+        "1": 8,
+        "0": 12
+      },
+      "hard_negatives": 10
+    },
+    "golden_v1_holdout.jsonl": {
+      "rows": 80,
+      "sha256": "cf8df020b48cd63006e1d532aca787c3385ba94f7d20f294d7fe906431e7dc53",
+      "labels": {
+        "3": 16,
+        "2": 24,
+        "1": 16,
+        "0": 24
+      },
+      "hard_negatives": 20
+    }
+  }
+}
