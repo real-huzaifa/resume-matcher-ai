@@ -1,0 +1,15 @@
+{
+  "candidate_resume": "BSCS grad skilled in Python, SQL, FastAPI and Git. Built and deployed a REST API for a clinic booking project.",
+  "candidate_years_exp": 1.5,
+  "job_title": "Junior AI Engineer",
+  "required_skills": [
+    "python",
+    "fastapi",
+    "sql",
+    "docker"
+  ],
+  "preferred_skills": [
+    "pytest",
+    "redis"
+  ]
+}
