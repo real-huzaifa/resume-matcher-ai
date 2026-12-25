@@ -5,7 +5,7 @@
 
 The weights, the cap and the related-skill map all live in config/ranking.json.
 
-    matcher = HybridMatcher.from_config().fit(corpus)
+    matcher = HybridMatcher.from_config().load_text_model()   # or .fit(corpus)
     results = matcher.rank(job, candidates)     # best first, each with a full explanation
 """
 
@@ -30,7 +30,9 @@ from matcher.ranking.models import (
 )
 from matcher.taxonomy.normalizer import SkillNormalizer, default_normalizer
 
-DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[3] / "config" / "ranking.json"
+_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_CONFIG_PATH = _ROOT / "config" / "ranking.json"
+DEFAULT_TEXT_MODEL_PATH = _ROOT / "models" / "tfidf.json"
 
 # Keeps "c++", "c#" and "node.js" whole, and drops a full stop at the end of a sentence.
 _TOKEN_PATTERN = r"(?u)\b\w[\w+#.]*[\w+#]"
@@ -63,13 +65,36 @@ class HybridMatcher:
 
     def fit(self, documents: Iterable[str]) -> HybridMatcher:
         """Learn TF-IDF vocabulary and word weights. No labels are used."""
-        vectorizer = TfidfVectorizer(
+        self._vectorizer = self._new_vectorizer().fit(documents)
+        return self
+
+    def _new_vectorizer(self, vocabulary: dict[str, int] | None = None) -> TfidfVectorizer:
+        return TfidfVectorizer(
             ngram_range=self.config.tfidf.ngram_range,
             sublinear_tf=self.config.tfidf.sublinear_tf,
             stop_words=sorted(ENGLISH_STOP_WORDS.union(self.config.masked_terms)),
             token_pattern=_TOKEN_PATTERN,
+            vocabulary=vocabulary,
         )
-        vectorizer.fit(documents)
+
+    # ---------- Saved text model: plain JSON, because loading a pickle can run hidden code ----------
+
+    def save_text_model(self, path: str | Path = DEFAULT_TEXT_MODEL_PATH) -> None:
+        if self._vectorizer is None:
+            raise RuntimeError("call fit() before saving the text model")
+        terms = sorted(self._vectorizer.vocabulary_, key=self._vectorizer.vocabulary_.get)
+        idf = dict(zip(terms, self._vectorizer.idf_.tolist(), strict=True))
+        text = json.dumps({"model_version": self.config.model_version, "idf": idf}, indent=0) + "\n"
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        Path(path).write_bytes(text.encode("utf-8"))
+
+    def load_text_model(self, path: str | Path = DEFAULT_TEXT_MODEL_PATH) -> HybridMatcher:
+        saved = json.loads(Path(path).read_text(encoding="utf-8"))
+        if saved["model_version"] != self.config.model_version:
+            raise ValueError(f"text model is {saved['model_version']!r} but the config is "
+                             f"{self.config.model_version!r}: run scripts/build_text_model.py")
+        vectorizer = self._new_vectorizer({term: i for i, term in enumerate(saved["idf"])})
+        vectorizer.idf_ = np.array(list(saved["idf"].values()))
         self._vectorizer = vectorizer
         return self
 
@@ -130,7 +155,7 @@ class HybridMatcher:
 
     def _text_similarities(self, job: JobPosting, candidates: Sequence[CandidateProfile]) -> np.ndarray:
         if self._vectorizer is None:
-            raise RuntimeError("call fit() with a text corpus before scoring")
+            raise RuntimeError("call fit() or load_text_model() before scoring")
         limit = self.normalizer.max_chars
         job_vector = self._vectorizer.transform([job_text(job)[:limit]])
         resumes = self._vectorizer.transform([candidate_text(c)[:limit] for c in candidates])
