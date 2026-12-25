@@ -45,7 +45,7 @@ Wrote dataset to data/synthetic (seed=42)
   applied_at range  2026-06-07T14:17:00Z -> 2026-11-24T12:49:00Z
 ```
 
-`python -m pytest -v` ends with `112 passed`. Running the generator again with seed 42 rewrites the
+`python -m pytest -v` ends with `155 passed`. Running the generator again with seed 42 rewrites the
 committed files with identical bytes, so `git status` stays clean.
 
 ## Dataset
@@ -111,8 +111,8 @@ validated on load (weights must sum to 1).
 ```python
 from matcher.ranking import CandidateProfile, HybridMatcher, JobPosting
 
-matcher = HybridMatcher.from_config().fit(corpus)   # corpus: resume and job texts, no labels
-result = matcher.score(job, candidate)              # or matcher.rank(job, candidates)
+matcher = HybridMatcher.from_config().load_text_model()
+result = matcher.score(job, candidate)      # or matcher.rank(job, candidates)
 ```
 
 A candidate with Python, Flask and Docker, scored against a Python/FastAPI job, gets:
@@ -156,6 +156,54 @@ python scripts/compare_rankers.py --final    # dev + holdout, saves reports/ and
   TF-IDF cosine stayed below 0.5.
 - Benchmark labels are a first pass by one annotator, and 12 jobs is a small sample.
 
+## Matching API (Week 3)
+
+Start the server, then open the interactive docs at <http://127.0.0.1:8000/docs>:
+
+```bash
+python -m uvicorn matcher.api.main:app --reload
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /healthz` | Returns `{"status": "ok", "model_version": "hybrid-v1.0"}` |
+| `POST /api/v1/match` | Scores one resume against one job and explains the score |
+
+Send the sample request from a second terminal (on Windows, type `curl.exe` instead of `curl`):
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/match -H "Content-Type: application/json" -d "@examples/match_request.json"
+```
+
+```json
+{
+  "score": 53.21,
+  "matched_required": ["fastapi", "python", "sql"],
+  "partial_required": [],
+  "missing_required": ["docker"],
+  "matched_preferred": [],
+  "partial_preferred": [],
+  "missing_preferred": ["pytest", "redis"],
+  "breakdown": {"mandatory": 41.25, "preferred": 0.0, "text_similarity": 1.96, "experience": 10.0, "cap_penalty": 0.0},
+  "cap_applied": false,
+  "unrecognized_skills": [],
+  "model_version": "hybrid-v1.0",
+  "latency_ms": 5.54,
+  "request_id": "req_c5a0457e4629"
+}
+```
+
+- **Loaded once:** the lifespan handler loads the taxonomy, config and `models/tfidf.json` at startup. Nothing
+  is fitted while serving, and a test proves the saved model equals the benchmarked one. It is plain JSON, not pickle.
+- **Strict input:** resume up to 50,000 characters, up to 100 skills per list, 0 to 60 years. Wrong types and
+  unknown fields (including `gender` or `city`) get a 422 that names the field.
+- **Privacy:** resume text is never logged and never repeated in an error response.
+- **Observability:** each response carries `latency_ms` and a `request_id`, which also appears in the
+  `X-Request-ID` header and the server log.
+- **Not included yet:** authentication, rate limiting and a limit on the raw request size.
+
+After changing `config/ranking.json`, raise `model_version` and run `python scripts/build_text_model.py`.
+
 ## How reproducibility is guaranteed
 
 1. All randomness comes from one `random.Random(seed)` instance, never the global `random` module.
@@ -188,13 +236,20 @@ resume-matcher-ai/
 │   │   ├── golden.py          # Loads the benchmark and checks its hashes
 │   │   └── metrics.py         # Tie-aware Precision@k and NDCG@k
 │   ├── safety/                # Week 4: fairness and prompt guardrails
-│   └── api/                   # Week 3: FastAPI routes
+│   └── api/
+│       ├── main.py            # FastAPI app: lifespan, routes, request IDs
+│       └── schemas.py         # Strict request and response models
 ├── tests/
 │   ├── test_data_gen.py       # Reproducibility, schema and realism tests
 │   ├── test_normalizer.py     # Alias, boundary and false-positive tests
 │   ├── test_hybrid_matcher.py # Cap, bounds, explanations and fairness tests
-│   └── test_evaluation.py     # Metrics, frozen benchmark and dev quality gate
-├── scripts/compare_rankers.py # Baseline vs hybrid comparison
+│   ├── test_evaluation.py     # Metrics, frozen benchmark and dev quality gate
+│   └── test_api.py            # API contract, validation, privacy and hostile input
+├── scripts/
+│   ├── compare_rankers.py     # Baseline vs hybrid comparison
+│   └── build_text_model.py    # Saves models/tfidf.json for the API
+├── models/tfidf.json          # Saved TF-IDF vocabulary and weights
+├── examples/match_request.json
 ├── config/ranking.json        # Weights, cap and related skills
 ├── reports/                   # Saved comparison tables
 ├── data/
@@ -220,7 +275,7 @@ git-ignored. The repo holds no secrets and needs no API keys.
 |---|---|---|
 | 1 | Project setup and synthetic data | Done |
 | 2 | SQL features and skill normalizer | Done |
-| 3 | Matching engine and FastAPI routes | In progress |
+| 3 | Matching engine and FastAPI routes | Done |
 | 4 | Fairness checks and guardrails | Planned |
 | 5 | Quality tests | Planned |
 | 6 | Final release | Planned |
