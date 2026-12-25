@@ -17,7 +17,9 @@ PAIRS = [p for split in ("dev", "holdout") for g in load_golden(split) for p in 
 def test_perfect_and_reversed_rankings():
     labels = [3, 3, 2, 2, 2, 1, 1, 0, 0, 0]
     best, worst = list(range(10, 0, -1)), list(range(10))
-    assert precision_at_k(labels, best, 5) == ndcg_at_k(labels, best, 10) == pytest.approx(1.0)
+    # approx, not ==: the last decimal of a float can differ between processors
+    assert precision_at_k(labels, best, 5) == pytest.approx(1.0)
+    assert ndcg_at_k(labels, best, 10) == pytest.approx(1.0)
     assert precision_at_k(labels, worst, 5) == 0.0
     assert ndcg_at_k(labels, worst, 10) < 0.6
 
