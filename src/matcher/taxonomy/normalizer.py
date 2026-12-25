@@ -38,6 +38,11 @@ _HARD_AFTER = frozenset(",;|/)]\n")
 _CONNECTOR_BEFORE = re.compile(r"(?:^|\s)(?:and|or|&)$", re.IGNORECASE)
 _CONNECTOR_AFTER = re.compile(r"(?:and|or|&)\s", re.IGNORECASE)
 _LAST_WORD = re.compile(r"([A-Za-z]+)\W*$")
+_SPACES = re.compile(r"[ \t]+")
+
+# Context checks read only this many characters around a match. Reading the whole text for
+# every match made a hostile 50,000-character resume take a minute instead of milliseconds.
+_CONTEXT_CHARS = 64
 
 Kind = Literal["any", "exact", "list_only"]
 Side = Literal["edge", "hard", "soft", "none"]
@@ -58,7 +63,7 @@ def load_taxonomy(path: str | Path = DEFAULT_TAXONOMY_PATH) -> Taxonomy:
 def _clean_text(text: str) -> str:
     # NFKC turns full-width characters such as "Ｃ＃" into "C#"; U+266F is the music sharp sign.
     text = unicodedata.normalize("NFKC", text).replace("\u266f", "#")
-    return text.replace("\r\n", "\n").replace("\r", "\n")
+    return _SPACES.sub(" ", text.replace("\r\n", "\n").replace("\r", "\n"))
 
 
 def _alias_pattern(alias: str) -> str:
@@ -67,7 +72,7 @@ def _alias_pattern(alias: str) -> str:
 
 
 def _side_before(text: str, start: int) -> Side:
-    before = text[:start].rstrip(" \t")
+    before = text[max(0, start - _CONTEXT_CHARS):start].rstrip(" ")
     if not before:
         return "edge"
     if before[-1] in _HARD_BEFORE:
@@ -80,7 +85,7 @@ def _side_before(text: str, start: int) -> Side:
 
 
 def _side_after(text: str, end: int) -> Side:
-    after = text[end:].lstrip(" \t")
+    after = text[end:end + _CONTEXT_CHARS].lstrip(" ")
     if not after:
         return "edge"
     if after[0] in _HARD_AFTER:
@@ -128,7 +133,7 @@ class SkillNormalizer:
             text = ""
         if not isinstance(text, str):
             raise TypeError(f"text must be a str or None, not {type(text).__name__}")
-        text = _clean_text(text[: self.max_chars])
+        text = _clean_text(text[: self.max_chars])[: self.max_chars]  # NFKC can lengthen text
 
         skills: set[str] = set()
         matched: list[str] = []
@@ -154,7 +159,7 @@ class SkillNormalizer:
         return _is_list_item(text, start, end)
 
     def _has_blocked_prefix(self, text: str, start: int) -> bool:
-        last = _LAST_WORD.search(text[:start])
+        last = _LAST_WORD.search(text[max(0, start - _CONTEXT_CHARS):start])
         return last is not None and last.group(1).lower() in self._blocked_prefixes
 
 
