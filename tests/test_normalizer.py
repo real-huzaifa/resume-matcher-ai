@@ -134,7 +134,7 @@ def test_duplicates_collapse_to_one_canonical_skill():
     assert result["matched_aliases"] == ["Python", "python", "PYTHON", "Python3"]
 
 
-@pytest.mark.parametrize("text", ["", "   ", "\n\t\r\n", "No technical skills listed."])
+@pytest.mark.parametrize("text", [None, "", "   ", "\n\t\r\n", "No technical skills listed."])
 def test_empty_or_skill_free_text_returns_empty_lists(text):
     assert extract_skills(text) == {"canonical_skills": [], "matched_aliases": []}
 
@@ -154,10 +154,16 @@ def test_output_is_sorted_unique_and_deterministic():
     assert first["canonical_skills"] == sorted(set(first["canonical_skills"]))
 
 
-@pytest.mark.parametrize("bad_input", [None, 123, b"python", ["python"]])
+@pytest.mark.parametrize("bad_input", [123, b"python", ["python"]])
 def test_non_string_input_raises_type_error(bad_input):
     with pytest.raises(TypeError):
         extract_skills(bad_input)
+
+
+def test_very_long_resume_is_cut_at_the_character_cap():
+    filler = "experienced professional " * 5_000  # about 125,000 characters
+    assert skills("Python " + filler) == ["python"]
+    assert skills(filler + " Python") == []
 
 
 # ---------- Taxonomy file and validation ----------

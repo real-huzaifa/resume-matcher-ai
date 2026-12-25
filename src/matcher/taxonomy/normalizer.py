@@ -27,6 +27,7 @@ from typing import Literal
 from matcher.taxonomy.models import ExtractionResult, Taxonomy, alias_key
 
 DEFAULT_TAXONOMY_PATH = Path(__file__).resolve().parents[3] / "data" / "taxonomy.json"
+DEFAULT_MAX_CHARS = 50_000  # longer input is cut, so one huge resume cannot slow the service
 
 _BEFORE = r"(?<![\w+#.])"
 _AFTER = r"(?![\w+#]|\.\w)"
@@ -103,8 +104,9 @@ def _is_list_item(text: str, start: int, end: int) -> bool:
 class SkillNormalizer:
     """Compiles a taxonomy once and extracts canonical skills from any text."""
 
-    def __init__(self, taxonomy: Taxonomy) -> None:
+    def __init__(self, taxonomy: Taxonomy, max_chars: int = DEFAULT_MAX_CHARS) -> None:
         self.taxonomy = taxonomy
+        self.max_chars = max_chars
         self._rules: dict[str, _AliasRule] = {}
         for skill in taxonomy.skills:
             groups: tuple[tuple[Kind, tuple[str, ...]], ...] = (
@@ -121,10 +123,12 @@ class SkillNormalizer:
         self._pattern = re.compile(f"{_BEFORE}(?:{alternation}){_AFTER}", re.IGNORECASE)
         self._blocked_prefixes = frozenset(w.lower() for w in taxonomy.list_only_blocked_prefixes)
 
-    def extract(self, text: str) -> ExtractionResult:
+    def extract(self, text: str | None) -> ExtractionResult:
+        if text is None:  # a missing resume field is normal input, not an error
+            text = ""
         if not isinstance(text, str):
-            raise TypeError(f"text must be a str, not {type(text).__name__}")
-        text = _clean_text(text)
+            raise TypeError(f"text must be a str or None, not {type(text).__name__}")
+        text = _clean_text(text[: self.max_chars])
 
         skills: set[str] = set()
         matched: list[str] = []
@@ -159,7 +163,7 @@ def default_normalizer() -> SkillNormalizer:
     return SkillNormalizer(load_taxonomy())
 
 
-def extract_skills(text: str) -> dict[str, list[str]]:
+def extract_skills(text: str | None) -> dict[str, list[str]]:
     """Return {"canonical_skills": [...sorted unique IDs], "matched_aliases": [...raw mentions]}.
 
     matched_aliases keeps each distinct spelling once, in the order it first appears.
