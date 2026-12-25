@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.0",
+  "version": "2026.12.1",
   "list_only_blocked_prefixes": [
     "grade", "class", "section", "plan", "type", "level", "vitamin", "tier",
     "group", "phase", "part", "option", "category", "block", "size", "rank", "division"
@@ -83,6 +83,7 @@
     {"id": "dotnet", "category": "backend", "aliases": [".net", ".net core", "dotnet", "dot net"]},
     {"id": "aspnet", "category": "backend", "aliases": ["asp.net", "asp.net core", "aspnet"]},
     {"id": "microservices", "category": "backend", "aliases": ["microservices", "micro services", "microservice architecture"]},
+    {"id": "pytest", "category": "backend", "aliases": ["pytest", "py.test"]},
 
     {"id": "html", "category": "frontend", "aliases": ["html", "html5"]},
     {"id": "css", "category": "frontend", "aliases": ["css", "css3"]},

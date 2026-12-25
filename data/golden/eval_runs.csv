@@ -1,0 +1,2 @@
+date,git_sha,model_version,holdout_sha256,holdout_p5,holdout_ndcg10
+2026-12-25,c0d1b1a,hybrid-v1.0,cf8df020b48c,0.9250,0.9864
