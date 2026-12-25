@@ -1,0 +1,45 @@
+{
+  "model_version": "hybrid-v1.0",
+  "weights": {
+    "mandatory": 0.55,
+    "preferred": 0.20,
+    "text_similarity": 0.15,
+    "experience": 0.10
+  },
+  "mandatory_cap": {"min_coverage": 0.50, "max_score": 55.0},
+  "experience": {
+    "years_to_zero": 3.0,
+    "default_min_years": 2.0,
+    "min_years_by_title_word": {"intern": 0.0, "junior": 0.0, "senior": 5.0, "lead": 5.0}
+  },
+  "related_skills": {
+    "credit": 0.5,
+    "map": {
+      "fastapi": ["flask", "django"],
+      "django": ["fastapi", "flask"],
+      "flask": ["fastapi", "django"],
+      "react": ["nextjs"],
+      "javascript": ["typescript"],
+      "sql": ["postgresql", "mysql", "sqlite", "bigquery"],
+      "postgresql": ["mysql"],
+      "mysql": ["postgresql"],
+      "power-bi": ["tableau", "looker"],
+      "tableau": ["power-bi", "looker"],
+      "looker": ["power-bi", "tableau"],
+      "scikit-learn": ["xgboost", "lightgbm"],
+      "pytorch": ["tensorflow", "keras"],
+      "tensorflow": ["pytorch", "keras"],
+      "deep-learning": ["pytorch", "tensorflow", "keras"],
+      "machine-learning": ["scikit-learn", "xgboost", "lightgbm"],
+      "aws": ["azure", "gcp"],
+      "azure": ["aws", "gcp"],
+      "gcp": ["aws", "azure"]
+    }
+  },
+  "tfidf": {"ngram_range": [1, 2], "sublinear_tf": true},
+  "masked_terms": [
+    "lahore", "karachi", "islamabad", "rawalpindi", "peshawar", "faisalabad", "multan",
+    "haripur", "abbottabad", "quetta", "university", "nust", "lums", "comsats", "giki",
+    "male", "female", "married", "single", "age", "aged"
+  ]
+}
