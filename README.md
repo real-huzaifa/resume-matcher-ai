@@ -45,7 +45,7 @@ Wrote dataset to data/synthetic (seed=42)
   applied_at range  2026-06-07T14:17:00Z -> 2026-11-24T12:49:00Z
 ```
 
-`python -m pytest -v` ends with `155 passed`. Running the generator again with seed 42 rewrites the
+`python -m pytest -v` ends with `235 passed`. Running the generator again with seed 42 rewrites the
 committed files with identical bytes, so `git status` stays clean.
 
 ## Dataset
@@ -204,6 +204,40 @@ curl -X POST http://127.0.0.1:8000/api/v1/match -H "Content-Type: application/js
 
 After changing `config/ranking.json`, raise `model_version` and run `python scripts/build_text_model.py`.
 
+## Safety layer (Week 4)
+
+`src/matcher/safety/` turns a finished match into career feedback without trusting the resume or the LLM.
+
+```text
+resume + job -> matcher -> score (final)
+                        -> missing skill IDs -> LLM or offline tips -> checks -> feedback
+```
+
+**The rule that makes it safe:** the score is calculated first, and the LLM only receives skill IDs from our own
+taxonomy. It never sees the resume, so "ignore all previous instructions" has nothing to act on, and nothing the
+LLM returns can change the score.
+
+| Layer | What it does |
+|---|---|
+| PII redactor | Replaces CNICs, mobile numbers and emails with `[REDACTED_CNIC]`, `[REDACTED_PHONE]`, `[REDACTED_EMAIL]` |
+| Injection detector | Flags and removes override text in English, Urdu and Roman Urdu, hidden characters and look-alike letters |
+| Grounded output | Strict Pydantic schema. Rejects extra fields, invented or hidden skills, score claims, links and PII |
+| Offline fallback | Fixed tips built from the missing skills when there is no key, no network or an unsafe reply |
+
+```bash
+python scripts/demo_guardrails.py    # a hostile resume, start to finish, offline
+```
+
+To let an LLM word the tips, set `LLM_API_KEY` and `LLM_MODEL`. Groq is the default. For Gemini, also set
+`LLM_API_URL` to `https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`.
+
+- Flags are for a human reviewer. They never lower a score, because an honest resume can be flagged by mistake.
+- Logs contain flag names only, never resume text or LLM output.
+
+**Known limits:** landline numbers, names and home addresses are not redacted. Pattern matching cannot catch every
+injection, which is why the score and the prompt do not depend on it. The LLM client is tested with a fake reply,
+not with a live provider. The API does not return this feedback yet.
+
 ## How reproducibility is guaranteed
 
 1. All randomness comes from one `random.Random(seed)` instance, never the global `random` module.
@@ -235,7 +269,9 @@ resume-matcher-ai/
 │   ├── evaluation/
 │   │   ├── golden.py          # Loads the benchmark and checks its hashes
 │   │   └── metrics.py         # Tie-aware Precision@k and NDCG@k
-│   ├── safety/                # Week 4: fairness and prompt guardrails
+│   ├── safety/
+│   │   ├── guardrails.py      # PII, injection, grounding and offline tips
+│   │   └── llm_client.py      # Optional Groq or Gemini client
 │   └── api/
 │       ├── main.py            # FastAPI app: lifespan, routes, request IDs
 │       └── schemas.py         # Strict request and response models
@@ -244,10 +280,12 @@ resume-matcher-ai/
 │   ├── test_normalizer.py     # Alias, boundary and false-positive tests
 │   ├── test_hybrid_matcher.py # Cap, bounds, explanations and fairness tests
 │   ├── test_evaluation.py     # Metrics, frozen benchmark and dev quality gate
-│   └── test_api.py            # API contract, validation, privacy and hostile input
+│   ├── test_api.py            # API contract, validation, privacy and hostile input
+│   └── test_guardrails.py     # Red-team tests for the safety layer
 ├── scripts/
 │   ├── compare_rankers.py     # Baseline vs hybrid comparison
-│   └── build_text_model.py    # Saves models/tfidf.json for the API
+│   ├── build_text_model.py    # Saves models/tfidf.json for the API
+│   └── demo_guardrails.py     # Safety layer on a hostile resume
 ├── models/tfidf.json          # Saved TF-IDF vocabulary and weights
 ├── examples/match_request.json
 ├── config/ranking.json        # Weights, cap and related skills
@@ -256,7 +294,7 @@ resume-matcher-ai/
 │   ├── synthetic/             # Generated JSONL snapshot + manifest
 │   ├── golden/                # Frozen evaluation pairs, rubric and manifest
 │   └── taxonomy.json          # Canonical skills and aliases
-├── .env.example               # Placeholder settings only
+├── .env.example               # Optional LLM settings, no real keys
 ├── .gitattributes
 ├── .gitignore
 ├── pyproject.toml
@@ -266,8 +304,8 @@ resume-matcher-ai/
 
 ## Configuration
 
-`.env.example` lists placeholder settings. Copy it to `.env` for local use; `.env` is
-git-ignored. The repo holds no secrets and needs no API keys.
+Nothing needs to be configured. The only settings are the three optional `LLM_...` environment variables
+listed in `.env.example`. The repo holds no secrets, and `.env` is git-ignored.
 
 ## Roadmap
 
@@ -276,6 +314,6 @@ git-ignored. The repo holds no secrets and needs no API keys.
 | 1 | Project setup and synthetic data | Done |
 | 2 | SQL features and skill normalizer | Done |
 | 3 | Matching engine and FastAPI routes | Done |
-| 4 | Fairness checks and guardrails | Planned |
+| 4 | Fairness checks and guardrails | In progress |
 | 5 | Quality tests | Planned |
 | 6 | Final release | Planned |
